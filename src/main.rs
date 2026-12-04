@@ -1,4 +1,4 @@
-//! Initialize OpenTelemetry, then call [oxidicom::run_everything_from_env].
+//! Initialize OpenTelemetry and run Oxidicom until shutdown.
 
 use figment::Figment;
 use figment::providers::Env;
@@ -9,20 +9,37 @@ use std::sync::LazyLock;
 async fn main() -> anyhow::Result<()> {
     init_tracing_subscriber()?;
     let provider = init_tracer_provider()?;
-    let result = run_everything_from_env(None).await;
+    let settings = CONFIG.extract()?;
+    let shutdown = shutdown_signal()?;
+    let on_start = |addr| tracing::info!("listening on: tcp://{}", addr);
+    let result = oxidicom::run_everything_until(settings, None, Some(on_start), shutdown).await;
     provider.shutdown()?;
     result
 }
 
-/// Calls [run_everything] using configuration from environment variables.
-///
-/// Function parameters are prioritized over environment variable values.
-///
-/// `finite_connections`: shut down the server after the given number of DICOM associations.
-pub async fn run_everything_from_env(finite_connections: Option<usize>) -> anyhow::Result<()> {
-    let settings = CONFIG.extract()?;
-    let on_start = |addr| tracing::info!("listening on: tcp://{}", addr);
-    oxidicom::run_everything(settings, finite_connections, Some(on_start)).await
+#[cfg(unix)]
+fn shutdown_signal() -> std::io::Result<impl Future<Output = ()>> {
+    use tokio::signal::unix::{SignalKind, signal};
+
+    // Install the handlers before starting the service, including as PID 1.
+    let mut interrupt = signal(SignalKind::interrupt())?;
+    let mut terminate = signal(SignalKind::terminate())?;
+    Ok(async move {
+        tokio::select! {
+            _ = interrupt.recv() => {}
+            _ = terminate.recv() => {}
+        }
+    })
+}
+
+#[cfg(not(unix))]
+fn shutdown_signal() -> std::io::Result<impl Future<Output = ()>> {
+    Ok(async {
+        if let Err(error) = tokio::signal::ctrl_c().await {
+            tracing::error!(%error, "could not listen for Ctrl-C");
+            std::future::pending::<()>().await;
+        }
+    })
 }
 
 fn init_tracer_provider() -> Result<SdkTracerProvider, opentelemetry_otlp::ExporterBuildError> {

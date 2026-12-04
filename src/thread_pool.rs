@@ -44,10 +44,7 @@ impl ThreadPool {
             .unwrap();
     }
 
-    /// Close the thread pool.
-    ///
-    /// Note: unlike The Book, the cleanup code is here as a method instead of the Drop trait
-    /// so that CTRL-C aborts threads immediately instead of waiting for them to finish.
+    /// Close the work queue and join its workers after they finish.
     pub fn shutdown(&mut self) {
         drop(self.sender.take());
         for worker in &mut self.workers {
