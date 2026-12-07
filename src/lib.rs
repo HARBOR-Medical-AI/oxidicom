@@ -25,6 +25,6 @@ mod types;
 
 pub use dicomrs_settings::DicomRsSettings;
 pub use registration_task::register_pacs_series;
-pub use run_everything::run_everything;
+pub use run_everything::{run_everything, run_everything_until};
 pub use settings::OxidicomEnvOptions;
 pub use types::{AETitle, AETitleRef, SeriesKey};

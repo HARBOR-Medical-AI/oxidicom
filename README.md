@@ -10,6 +10,10 @@ _oxidicom_ is a high-performance DICOM receiver for the
 
 Documentation: https://chrisproject.org/docs/oxidicom
 
+On `SIGTERM` or `SIGINT`, the server stops accepting connections and gives
+existing DICOM associations up to five seconds to finish. It then closes any
+remaining sockets and drains received files and queued notifications before exit.
+
 ## Development
 
 You'll need: [podman-compose](https://github.com/containers/podman-compose) (or [Docker Compose](https://docs.docker.com/compose/))
